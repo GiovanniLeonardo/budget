@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0B0F17" />
+  <meta name="description" content="LedgerAI - Sleek Personal Finance, Budget Tracker & Bank Email/SMS Alert Parser" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>LedgerAI — Smart Personal Budget & Alert Parser</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            carbon: {
+              950: '#0B0F17',
+              900: '#131A26',
+              850: '#182130',
+              800: '#1E293B',
+              700: '#334155',
+            },
+            emerald: {
+              450: '#10B981',
+            },
+            indigo: {
+              450: '#6366F1',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons via CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Tesseract.js via CDN (Offline Client-Side OCR Fallback for Receipts & Apple Pay Screenshots) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- Minimal Inline PWA Manifest via Data URI for GitHub Pages single-file installability -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"LedgerAI Budget","short_name":"LedgerAI","start_url":".","display":"standalone","background_color":"#0B0F17","theme_color":"#0B0F17","description":"Smart Personal Budget & Bank Alert Parser"}' />
+
+  <style>
+    /* Custom scrollbar & subtle glass/elevation polish */
+    body {
+      background-color: #0B0F17;
+      color: #F8FAFC;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0F17;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1E293B;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+    .card-elevated {
+      background-color: #131A26;
+      border: 1px solid #1E293B;
+      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.45);
+    }
+    .card-elevated-hover {
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .card-elevated-hover:hover {
+      border-color: #334155;
+    }
+    .modal-backdrop {
+      background-color: rgba(5, 8, 15, 0.78);
+      backdrop-filter: blur(6px);
+    }
+    /* Custom date input dark icon fix */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- Toast Notification Container (Replaces alert() cleanly) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-[#0B0F17]/90 backdrop-blur-md border-b border-[#1E293B]">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i data-lucide="wallet-cards" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-lg tracking-tight text-white">Ledger<span class="text-emerald-400">AI</span></span>
+            <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">Simplifi Edition</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden md:block">Smart Cash Flow &amp; Alert Ingestion</p>
+        </div>
+      </div>
+
+      <!-- Header Quick Action Buttons -->
+      <div class="flex items-center gap-2 sm:gap-2.5">
+        <button onclick="openModal('modal-add-entry')" class="inline-flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-md shadow-emerald-500/15 cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+          <span>Add Entry</span>
+        </button>
+
+        <button onclick="openModal('modal-ingest')" class="inline-flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 font-medium text-xs sm:text-sm transition cursor-pointer">
+          <i data-lucide="mail-plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Ingest Email / Text</span>
+          <span class="sm:hidden">Ingest</span>
+        </button>
+
+        <button onclick="openAIInsightsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-[#131A26] hover:bg-[#1E293B] text-slate-200 border border-[#1E293B] font-medium text-xs sm:text-sm transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden md:inline">AI Insights</span>
+        </button>
+
+        <button onclick="openModal('modal-settings')" title="API Key & Settings" class="p-2 rounded-xl bg-[#131A26] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] transition cursor-pointer relative">
+          <i data-lucide="settings" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span id="api-status-dot" class="w-2 h-2 rounded-full bg-slate-500 absolute top-1.5 right-1.5" title="Offline Regex Mode"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Demo Data Banner (Shown only when demo items exist) -->
+    <div id="demo-banner" class="hidden rounded-2xl bg-indigo-500/10 border border-indigo-500/25 px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm text-indigo-200">
+        <i data-lucide="info" class="w-4 h-4 text-indigo-400 shrink-0"></i>
+        <span>Showing pre-loaded multi-month sample transactions across <strong>Apple Pay, Chase, Amex, and Bank of America</strong> so you can explore trends, budgets &amp; AI insights immediately.</span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="clearDemoData()" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 text-xs font-medium border border-indigo-400/30 transition cursor-pointer">
+          Clear Demo Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Top KPI & Budget Overview Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Card 1: Net Cash Flow -->
+      <div class="card-elevated card-elevated-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Net Cash Flow</span>
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center text-emerald-400">
+            <i data-lucide="trending-up" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="my-3">
+          <div id="kpi-net-cashflow" class="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white">$0.00</div>
+          <p id="kpi-net-subtitle" class="text-xs text-slate-400 mt-1">Current month balance</p>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-[#1E293B] text-xs">
+          <span class="text-emerald-400 font-mono flex items-center gap-1">
+            <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+            <span id="kpi-total-income">$0</span>
+          </span>
+          <span class="text-rose-400 font-mono flex items-center gap-1">
+            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+            <span id="kpi-total-expense">$0</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Card 2: Monthly Budget Remaining -->
+      <div class="card-elevated card-elevated-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Budget Remaining</span>
+          <button onclick="openModal('modal-settings')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer">Edit Goal</button>
+        </div>
+        <div class="my-3">
+          <div id="kpi-budget-remaining" class="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-emerald-400">$0.00</div>
+          <p class="text-xs text-slate-400 mt-1">
+            of <span id="kpi-budget-limit" class="text-slate-200 font-mono">$4,500</span> monthly spending plan
+          </p>
+        </div>
+        <div class="space-y-1.5 pt-1">
+          <div class="w-full h-2 rounded-full bg-[#0B0F17] overflow-hidden border border-[#1E293B]">
+            <div id="kpi-budget-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+            <span id="kpi-budget-pct">0% used</span>
+            <span id="kpi-daily-safe">$0/day left</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Total Spending (MTD) -->
+      <div class="card-elevated card-elevated-hover rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Total Spending</span>
+          <div class="w-8 h-8 rounded-lg bg-rose-500/10 flex items-center justify-center text-rose-400">
+            <i data-lucide="credit-card" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="my-3">
+          <div id="kpi-spending-total" class="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white">$0.00</div>
+          <p id="kpi-tx-count" class="text-xs text-slate-400 mt-1">0 transactions recorded</p>
+        </div>
+        <div class="pt-3 border-t border-[#1E293B] flex items-center justify-between text-xs">
+          <span class="text-slate-400">Top Category</span>
+          <span id="kpi-top-category" class="font-medium text-indigo-300">—</span>
+        </div>
+      </div>
+
+      <!-- Card 4: AI Advisor Quick Snapshot -->
+      <div class="card-elevated card-elevated-hover rounded-2xl p-5 flex flex-col justify-between bg-gradient-to-br from-[#131A26] to-[#172033]">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+            Quicken-Style Pulse
+          </span>
+          <span id="ai-mode-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Smart Local</span>
+        </div>
+        <p id="kpi-ai-snippet" class="text-xs text-slate-300 leading-relaxed my-2.5 line-clamp-3">
+          Paste Yahoo Mail alerts from Chase, Amex, BoA, or Apple Pay to automatically categorize spending and spot trends.
+        </p>
+        <button onclick="openAIInsightsModal()" class="w-full py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-200 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <span>View Full AI Analysis</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- NEW SECTION: Month-to-Month Cashflow, Budget & Spend Trends -->
+    <section class="card-elevated rounded-2xl p-5 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-base font-semibold text-white">Month-to-Month Cashflow, Budget &amp; Spend Trends</h2>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">MoM Analytics</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Compare monthly earnings, total spending, net cashflow, and target budget adherence over time</p>
+        </div>
+
+        <!-- Trend Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="trend-category-filter" onchange="renderTrendsSection()" class="bg-[#0B0F17] border border-[#1E293B] text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">All Categories (Full Cashflow)</option>
+          </select>
+
+          <div class="inline-flex rounded-xl bg-[#0B0F17] border border-[#1E293B] p-0.5 text-xs">
+            <button type="button" data-trend-range="3" onclick="setTrendRange(3)" class="trend-range-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">3M</button>
+            <button type="button" data-trend-range="6" onclick="setTrendRange(6)" class="trend-range-btn px-2.5 py-1 rounded-lg bg-indigo-500/25 text-indigo-200 font-semibold transition cursor-pointer">6M</button>
+            <button type="button" data-trend-range="ALL" onclick="setTrendRange('ALL')" class="trend-range-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer">All</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Month-over-Month Delta Summary Badges -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl bg-[#0B0F17] border border-[#1E293B] flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 uppercase tracking-wider">Spend vs. Last Month</div>
+            <div id="mom-spend-val" class="text-sm font-bold font-mono text-white mt-0.5">$0.00</div>
+          </div>
+          <span id="mom-spend-badge" class="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">—</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-[#0B0F17] border border-[#1E293B] flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 uppercase tracking-wider">Net Cashflow MoM</div>
+            <div id="mom-net-val" class="text-sm font-bold font-mono text-white mt-0.5">$0.00</div>
+          </div>
+          <span id="mom-net-badge" class="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300">—</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-[#0B0F17] border border-[#1E293B] flex items-center justify-between">
+          <div>
+            <div class="text-[11px] text-slate-400 uppercase tracking-wider">Budget Adherence</div>
+            <div id="mom-streak-val" class="text-sm font-bold text-white mt-0.5">0 of 0 mos under budget</div>
+          </div>
+          <span id="mom-streak-badge" class="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">On Track</span>
+        </div>
+      </div>
+
+      <!-- Multi-Month Chart Canvas -->
+      <div class="relative h-64 sm:h-72 w-full pt-1">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Middle Analytics Section: Account Breakdown & Category Budget Targets -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Account Breakdown (Apple Pay, Chase, Bank of America, Amex) -->
+      <div class="lg:col-span-5 card-elevated rounded-2xl p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-semibold text-white">Accounts &amp; Wallets</h2>
+              <p class="text-xs text-slate-400">Click an account to filter ledger</p>
+            </div>
+            <button onclick="filterByAccount('ALL')" class="text-xs text-slate-400 hover:text-white transition cursor-pointer">Reset Filter</button>
+          </div>
+
+          <div id="account-cards-container" class="space-y-3">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-[#1E293B] flex items-center justify-between text-xs text-slate-400">
+          <span>Synced via Email/SMS &amp; Manual</span>
+          <button onclick="openModal('modal-ingest')" class="text-emerald-400 hover:text-emerald-300 font-medium inline-flex items-center gap-1 cursor-pointer">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Feed Alerts
+          </button>
+        </div>
+      </div>
+
+      <!-- Category Spending Doughnut & Budget Targets -->
+      <div class="lg:col-span-7 card-elevated rounded-2xl p-5 flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-semibold text-white">Categories &amp; Monthly Budgets</h2>
+            <p class="text-xs text-slate-400">Track category spend against targets or create custom categories</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openCategoryModal()" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold inline-flex items-center gap-1 transition cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>New Category</span>
+            </button>
+            <select id="chart-timeframe" onchange="renderDashboard()" class="bg-[#0B0F17] border border-[#1E293B] text-slate-200 text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:border-indigo-500">
+              <option value="CURRENT_MONTH">Current Month</option>
+              <option value="ALL">All Recorded Time</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <div class="md:col-span-5 relative h-56 flex items-center justify-center">
+            <canvas id="categoryChart"></canvas>
+          </div>
+          <div id="category-legend-list" class="md:col-span-7 space-y-2 max-h-64 overflow-y-auto pr-1">
+            <!-- Populated dynamically via JS with progress bars & edit actions -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Transaction Ledger -->
+    <section class="card-elevated rounded-2xl overflow-hidden">
+      <!-- Table Toolbar -->
+      <div class="p-5 border-b border-[#1E293B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white">Transaction Ledger</h2>
+          <p class="text-xs text-slate-400">Edit categories inline, search merchants, or export your data</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Search Box -->
+          <div class="relative flex-1 sm:flex-initial min-w-[200px]">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="filter-search" type="text" oninput="renderLedger()" placeholder="Search merchant or note..."
+              class="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <!-- Account Filter -->
+          <select id="filter-account" onchange="renderLedger()" class="px-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">All Accounts</option>
+            <option value="Apple Pay">Apple Pay</option>
+            <option value="Chase">Chase</option>
+            <option value="Bank of America">Bank of America</option>
+            <option value="American Express">American Express</option>
+            <option value="Cash / Other">Cash / Other</option>
+          </select>
+
+          <!-- Category Filter -->
+          <select id="filter-category" onchange="renderLedger()" class="px-3 py-2 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="ALL">All Categories</option>
+          </select>
+
+          <!-- Export Buttons -->
+          <div class="flex items-center gap-1.5">
+            <button onclick="exportCSV()" title="Export CSV" class="px-3 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>CSV</span>
+            </button>
+            <button onclick="exportJSON()" title="Backup JSON" class="px-3 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-slate-300 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-400"></i>
+              <span>JSON</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Responsive Table Wrapper -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-[#1E293B] bg-[#0B0F17]/50 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th class="py-3.5 px-4">Date</th>
+              <th class="py-3.5 px-4">Merchant / Description</th>
+              <th class="py-3.5 px-4">Account</th>
+              <th class="py-3.5 px-4">Category</th>
+              <th class="py-3.5 px-4">Source</th>
+              <th class="py-3.5 px-4 text-right">Amount</th>
+              <th class="py-3.5 px-4 text-center">Action</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody" class="divide-y divide-[#1E293B] text-sm">
+            <!-- Rows rendered dynamically -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Empty Ledger State -->
+      <div id="ledger-empty" class="hidden py-12 px-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-[#0B0F17] border border-[#1E293B] flex items-center justify-center mx-auto mb-3 text-slate-400">
+          <i data-lucide="inbox" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-sm font-semibold text-white">No matching transactions</h3>
+        <p class="text-xs text-slate-400 mt-1 max-w-md mx-auto">Try clearing your search filters, adding a manual entry, or pasting a bank email alert.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-[#1E293B] py-5 px-4 text-center text-xs text-slate-500">
+    <p>LedgerAI • 100% Client-Side Privacy (Data stored locally in your browser) • Ready for GitHub Pages</p>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: INGEST EMAIL / SMS ALERTS / RECEIPT & APPLE PAY SCREENSHOTS  -->
+  <!-- ===================================================================== -->
+  <div id="modal-ingest" class="fixed inset-0 z-40 hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-elevated rounded-2xl max-w-3xl w-full p-5 sm:p-6 my-auto space-y-5 border border-[#334155]">
+      <div class="flex items-start justify-between gap-4 border-b border-[#1E293B] pb-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+              <i data-lucide="scan-line" class="w-4 h-4"></i>
+            </span>
+            <h3 class="text-lg font-bold text-white">Feed Bank Emails, SMS, Receipts &amp; Screenshots</h3>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">
+            Paste Yahoo Mail / SMS alerts OR upload <span class="text-slate-200">receipt photos &amp; Apple Pay / bank app screenshots</span> from Chase, Amex, BoA, or Apple Wallet.
+          </p>
+        </div>
+        <button onclick="closeModal('modal-ingest')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Quick Helper Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0B0F17] p-3 rounded-xl border border-[#1E293B]">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="loadSampleAlerts()" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            Load Sample Alerts
+          </button>
+
+          <label class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="image-plus" class="w-3.5 h-3.5"></i>
+            <span>Add Receipt / Screenshot</span>
+            <input type="file" id="image-ingest-input" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)" />
+          </label>
+
+          <label class="px-3 py-1.5 rounded-lg bg-[#131A26] hover:bg-[#1E293B] text-slate-300 border border-[#1E293B] text-xs font-medium inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="file-text" class="w-3.5 h-3.5 text-slate-400"></i>
+            <span>Upload .eml / .txt</span>
+            <input type="file" id="eml-file-input" accept=".eml,.txt,.msg" multiple class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+        </div>
+
+        <button type="button" onclick="clearIngestModal()" class="text-xs text-slate-400 hover:text-slate-200 cursor-pointer">
+          Clear All
+        </button>
+      </div>
+
+      <!-- Image Dropzone & Screenshot/Receipt Preview Strip -->
+      <div id="image-dropzone"
+        ondragover="event.preventDefault(); this.classList.add('border-emerald-400', 'bg-emerald-500/5');"
+        ondragleave="this.classList.remove('border-emerald-400', 'bg-emerald-500/5');"
+        ondrop="handleImageDrop(event)"
+        class="rounded-xl border border-dashed border-[#334155] bg-[#0B0F17]/70 p-3.5 transition">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 text-xs text-slate-300">
+            <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-300 flex items-center justify-center shrink-0">
+              <i data-lucide="camera" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="font-medium text-slate-200">Receipts &amp; Apple Pay / Bank Screenshots</div>
+              <div class="text-[11px] text-slate-400">Drag &amp; drop images here, click <span class="text-emerald-400">Add Receipt / Screenshot</span>, or paste (<kbd class="px-1 py-0.5 bg-[#131A26] rounded border border-[#1E293B] text-[10px]">Ctrl/Cmd+V</kbd>)</div>
+            </div>
+          </div>
+          <span id="attached-images-count" class="text-[11px] font-mono text-slate-400 shrink-0">0 images attached</span>
+        </div>
+
+        <!-- Thumbnail Preview Grid -->
+        <div id="ingest-image-previews" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3 pt-3 border-t border-[#1E293B]">
+          <!-- Image thumbnails injected dynamically -->
+        </div>
+      </div>
+
+      <!-- Raw Textarea -->
+      <div>
+        <textarea id="ingest-textarea" rows="5" placeholder="Optional: Paste Yahoo Mail transaction alert(s) or SMS messages here...&#10;&#10;Example:&#10;Chase: You made a $48.72 transaction with TRADER JOE'S #104 on Nov 26, 2026 with your Sapphire card ending in 4821."
+          class="w-full rounded-xl bg-[#0B0F17] border border-[#1E293B] p-3.5 text-xs sm:text-sm font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-indigo-500"></textarea>
+      </div>
+
+      <!-- Parse Action Buttons -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-slate-400">
+          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+          <span>Supports text + images together. Offline OCR works without an API key; Gemini Vision gives highest accuracy.</span>
+        </div>
+
+        <div class="flex items-center gap-2 justify-end shrink-0">
+          <button type="button" id="btn-parse-offline" onclick="parseAlertsOffline()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            <span>Smart Parse (Offline)</span>
+          </button>
+          <button type="button" id="btn-parse-gemini" onclick="parseAlertsWithGemini()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>Parse with Gemini AI</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Parsed Preview Staging Area -->
+      <div id="parsed-preview-section" class="hidden space-y-3 pt-4 border-t border-[#1E293B]">
+        <div class="flex items-center justify-between">
+          <h4 class="text-sm font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Extracted Transactions (<span id="parsed-count">0</span>)
+          </h4>
+          <span class="text-xs text-slate-400">Review before adding to ledger</span>
+        </div>
+
+        <div id="parsed-preview-list" class="max-h-56 overflow-y-auto space-y-2 pr-1">
+          <!-- Staged items injected here -->
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="commitParsedTransactions()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 shadow-lg shadow-emerald-500/20 cursor-pointer">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>Confirm &amp; Add All to Budget</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: MANUAL ENTRY (+ ADD ENTRY)                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-add-entry" class="fixed inset-0 z-40 hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-elevated rounded-2xl max-w-lg w-full p-5 sm:p-6 my-auto space-y-5 border border-[#334155]">
+      <div class="flex items-center justify-between border-b border-[#1E293B] pb-4">
+        <h3 class="text-lg font-bold text-white">Add Transaction</h3>
+        <button onclick="closeModal('modal-add-entry')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-manual-entry" onsubmit="handleManualSubmit(event)" class="space-y-4">
+        <!-- Type Toggle (Expense vs Income) -->
+        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0B0F17] border border-[#1E293B]">
+          <label class="cursor-pointer">
+            <input type="radio" name="entryType" value="expense" checked class="peer hidden" onchange="toggleEntryTypeUI()" />
+            <div class="py-2 text-center rounded-lg text-xs font-semibold text-slate-400 peer-checked:bg-rose-500/20 peer-checked:text-rose-300 peer-checked:border peer-checked:border-rose-500/30 transition">
+              Expense / Charge
+            </div>
+          </label>
+          <label class="cursor-pointer">
+            <input type="radio" name="entryType" value="income" class="peer hidden" onchange="toggleEntryTypeUI()" />
+            <div class="py-2 text-center rounded-lg text-xs font-semibold text-slate-400 peer-checked:bg-emerald-500/20 peer-checked:text-emerald-300 peer-checked:border peer-checked:border-emerald-500/30 transition">
+              Income / Deposit
+            </div>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Amount ($)</label>
+            <input id="entry-amount" type="number" step="0.01" min="0.01" required placeholder="0.00"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white font-mono text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Date</label>
+            <input id="entry-date" type="date" required
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Merchant / Source</label>
+          <input id="entry-merchant" type="text" required placeholder="e.g., Whole Foods, Payroll Direct Deposit, Uber"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Account / Card</label>
+            <select id="entry-account" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500">
+              <option value="Apple Pay">Apple Pay</option>
+              <option value="Chase">Chase</option>
+              <option value="Bank of America">Bank of America</option>
+              <option value="American Express">American Express</option>
+              <option value="Cash / Other">Cash / Other</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-medium text-slate-400">Category</label>
+              <button type="button" onclick="openCategoryModal(null, true)" class="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 inline-flex items-center gap-0.5 cursor-pointer">
+                <i data-lucide="plus" class="w-3 h-3"></i> New Category
+              </button>
+            </div>
+            <select id="entry-category" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500">
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Notes (Optional)</label>
+          <input id="entry-notes" type="text" placeholder="Card last-4, memo, or tags..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-add-entry')" class="px-4 py-2.5 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 text-xs sm:text-sm font-medium cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm cursor-pointer">
+            Save Transaction
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: AI FINANCIAL INSIGHTS & ADVISOR                              -->
+  <!-- ===================================================================== -->
+  <div id="modal-ai-insights" class="fixed inset-0 z-40 hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-elevated rounded-2xl max-w-2xl w-full p-5 sm:p-6 my-auto space-y-5 border border-[#334155]">
+      <div class="flex items-center justify-between border-b border-[#1E293B] pb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-amber-500 flex items-center justify-center text-white">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">LedgerAI Financial Advisor</h3>
+            <p class="text-xs text-slate-400">Cash flow diagnostics, anomaly checks &amp; savings opportunities</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-ai-insights')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Insight Body -->
+      <div id="ai-insights-content" class="space-y-4 max-h-[60vh] overflow-y-auto pr-1 text-sm text-slate-200 leading-relaxed">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <div class="pt-3 border-t border-[#1E293B] flex flex-col sm:flex-row items-center justify-between gap-3">
+        <span id="ai-insight-engine-label" class="text-xs text-slate-400">Engine: Built-in Smart Heuristics</span>
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <button onclick="generateDeepGeminiInsights()" id="btn-deep-gemini" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+            <span>Refresh with Gemini AI</span>
+          </button>
+          <button onclick="closeModal('modal-ai-insights')" class="px-4 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 text-xs font-medium cursor-pointer">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: SETTINGS, API KEY & BACKUP                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-settings" class="fixed inset-0 z-40 hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-elevated rounded-2xl max-w-lg w-full p-5 sm:p-6 my-auto space-y-5 border border-[#334155]">
+      <div class="flex items-center justify-between border-b border-[#1E293B] pb-4">
+        <h3 class="text-lg font-bold text-white">Settings &amp; AI Configuration</h3>
+        <button onclick="closeModal('modal-settings')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Monthly Budget Goal -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">Overall Monthly Spending Budget ($)</label>
+          <input id="settings-budget-goal" type="number" step="50" min="100" placeholder="4500"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white font-mono text-sm focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <!-- Manage Custom Categories Shortcut -->
+        <div class="p-3.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-semibold text-white">Custom Budget Categories (<span id="settings-cat-count">0</span>)</div>
+            <div class="text-[11px] text-slate-400">Create categories, set monthly limits &amp; auto-tag keywords</div>
+          </div>
+          <button type="button" onclick="closeModal('modal-settings'); openCategoryModal();" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 text-xs font-semibold shrink-0 cursor-pointer">
+            + Add Category
+          </button>
+        </div>
+
+        <!-- Gemini API Key -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-medium text-slate-300">Gemini API Key (Optional)</label>
+            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] text-indigo-400 hover:underline">Get free key &rarr;</a>
+          </div>
+          <input id="settings-api-key" type="password" placeholder="AIzaSy..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white font-mono text-xs focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-400 mt-1.5">
+            Stored strictly in your browser's <code class="text-slate-300">localStorage</code>. Enables AI parsing of messy multi-email dumps and deep personalized financial insights.
+          </p>
+        </div>
+
+        <!-- Restore JSON Backup -->
+        <div class="pt-3 border-t border-[#1E293B]">
+          <label class="block text-xs font-medium text-slate-300 mb-2">Data Backup &amp; Restore</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportJSON()" class="px-3 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-xs text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5 text-indigo-400"></i> Export JSON
+            </button>
+            <label class="px-3 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] border border-[#1E293B] text-xs text-slate-200 inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-400"></i> Import JSON
+              <input type="file" accept=".json" class="hidden" onchange="importJSON(event)" />
+            </label>
+            <button type="button" onclick="reseedMultiMonthDemo()" class="px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/30 text-xs text-indigo-300 inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Load 6M Demo
+            </button>
+            <button type="button" onclick="resetAllData()" class="px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 inline-flex items-center gap-1.5 cursor-pointer ml-auto">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Wipe All
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-[#1E293B] flex justify-end gap-2">
+        <button onclick="closeModal('modal-settings')" class="px-4 py-2 rounded-xl bg-[#0B0F17] text-slate-300 text-xs font-medium cursor-pointer">Cancel</button>
+        <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm cursor-pointer">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: ADD / EDIT CUSTOM CATEGORY                                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-category" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-elevated rounded-2xl max-w-md w-full p-5 sm:p-6 my-auto space-y-5 border border-[#334155]">
+      <div class="flex items-center justify-between border-b border-[#1E293B] pb-4">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+            <i data-lucide="folder-plus" class="w-4 h-4"></i>
+          </span>
+          <h3 id="modal-category-title" class="text-lg font-bold text-white">New Budget Category</h3>
+        </div>
+        <button onclick="closeModal('modal-category')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1E293B] cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-category" onsubmit="handleCategorySubmit(event)" class="space-y-4">
+        <input type="hidden" id="cat-edit-original-name" value="" />
+
+        <div class="grid grid-cols-4 gap-3">
+          <div class="col-span-1">
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Icon</label>
+            <input id="cat-icon" type="text" maxlength="4" value="🏷️" required
+              class="w-full px-2 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-center text-lg focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="col-span-3">
+            <label class="block text-xs font-medium text-slate-400 mb-1.5">Category Name</label>
+            <input id="cat-name" type="text" required placeholder="e.g., Pet Care, Fitness, Home & Solar"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-sm focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Quick Emoji Presets -->
+        <div class="flex flex-wrap gap-1.5">
+          <span class="text-[11px] text-slate-500 mr-1 self-center">Quick Icons:</span>
+          <button type="button" onclick="document.getElementById('cat-icon').value='🐾'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">🐾</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='🏋️'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">🏋️</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='🏡'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">🏡</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='🚗'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">🚗</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='👶'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">👶</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='💻'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">💻</button>
+          <button type="button" onclick="document.getElementById('cat-icon').value='🎁'" class="px-2 py-1 rounded-lg bg-[#0B0F17] hover:bg-[#1E293B] text-sm cursor-pointer">🎁</button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Monthly Budget Target ($)</label>
+          <input id="cat-budget" type="number" step="10" min="0" value="300" required placeholder="300"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white font-mono text-sm focus:outline-none focus:border-emerald-500" />
+          <p class="text-[11px] text-slate-500 mt-1">Set to 0 for unbudgeted / income categories.</p>
+        </div>
+
+        <!-- Color Accent Swatches -->
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Accent Color Swatch</label>
+          <div id="cat-color-swatches" class="flex flex-wrap items-center gap-2">
+            <!-- Swatches populated via JS -->
+          </div>
+          <input type="hidden" id="cat-color" value="#14B8A6" />
+        </div>
+
+        <!-- Optional Auto-Categorization Keywords -->
+        <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1.5">Auto-Tag Merchant Keywords (Optional)</label>
+          <input id="cat-keywords" type="text" placeholder="e.g., chewy, petco, vet, rover"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-[#1E293B] text-white text-xs focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">
+            Comma-separated words. Parsed Yahoo Mail &amp; SMS alerts from Apple Pay, Chase, Amex, or BoA matching these words will auto-assign here.
+          </p>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-[#1E293B]">
+          <button type="button" id="btn-delete-category" onclick="deleteCurrentCategory()" class="hidden px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium cursor-pointer">
+            Delete Category
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeModal('modal-category')" class="px-4 py-2 rounded-xl bg-[#0B0F17] hover:bg-[#1E293B] text-slate-300 text-xs font-medium cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm cursor-pointer">
+              Save Category
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * LedgerAI State & Constants
+     */
+    const STORAGE_KEYS = {
+      TRANSACTIONS: 'ledgerai_transactions_v1',
+      SETTINGS: 'ledgerai_settings_v1',
+      CATEGORIES: 'ledgerai_categories_v1'
+    };
+
+    const SWATCH_PALETTE = [
+      '#10B981', '#6366F1', '#F59E0B', '#06B6D4', '#EC4899',
+      '#8B5CF6', '#F97316', '#14B8A6', '#EF4444', '#84CC16', '#3B82F6', '#64748B'
+    ];
+
+    const DEFAULT_CATEGORIES = [
+      { name: 'Dining', budget: 650, color: '#F59E0B', icon: '🍽️', keywords: 'starbucks,chipotle,sweetgreen,mcdonald,uber eats,doordash,grubhub,cafe,coffee,restaurant,pizza,grill,bistro,diner,osteria,panera,chick-fil-a', isDefault: true },
+      { name: 'Groceries', budget: 750, color: '#10B981', icon: '🛒', keywords: 'whole foods,trader joe,kroger,publix,safeway,wegmans,aldi,grocery,market,instacart', isDefault: true },
+      { name: 'Shopping', budget: 600, color: '#6366F1', icon: '🛍️', keywords: 'amazon,target,walmart,apple store,best buy,nike,zara,nordstrom,costco,home depot,ikea', isDefault: true },
+      { name: 'Travel', budget: 800, color: '#06B6D4', icon: '✈️', keywords: 'delta,united,american airlines,jetblue,uber,lyft,shell,chevron,exxon,bp,airlines,hotel,marriott,hilton,airbnb,amtrak,parking', isDefault: true },
+      { name: 'Utilities', budget: 450, color: '#8B5CF6', icon: '⚡', keywords: 'conedison,electric,water,comcast,xfinity,verizon,at&t,t-mobile,internet,utility,insurance,geico', isDefault: true },
+      { name: 'Health', budget: 300, color: '#EC4899', icon: '💊', keywords: 'cvs,walgreens,pharmacy,hospital,dental,doctor,fitness,equinox,gym,medical', isDefault: true },
+      { name: 'Entertainment', budget: 350, color: '#F97316', icon: '🎬', keywords: 'netflix,spotify,hulu,disney,amc,cinema,theater,steam,playstation,concert,ticketmaster', isDefault: true },
+      { name: 'Income', budget: 0, color: '#22C55E', icon: '💰', keywords: 'payroll,direct deposit,salary,dividend,interest,refund', isDefault: true },
+      { name: 'Other', budget: 300, color: '#64748B', icon: '📦', keywords: '', isDefault: true }
+    ];
+
+    const ACCOUNT_META = {
+      'Apple Pay': {
+        badge: 'bg-slate-100 text-slate-950',
+        accent: 'border-slate-400/30',
+        icon: 'smartphone',
+        sub: 'Apple Card / Wallet'
+      },
+      'Chase': {
+        badge: 'bg-blue-500/20 text-blue-300 border border-blue-500/30',
+        accent: 'border-blue-500/30',
+        icon: 'landmark',
+        sub: 'Sapphire / Freedom'
+      },
+      'Bank of America': {
+        badge: 'bg-rose-500/20 text-rose-300 border border-rose-500/30',
+        accent: 'border-rose-500/30',
+        icon: 'building-2',
+        sub: 'Checking & Cash Rewards'
+      },
+      'American Express': {
+        badge: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30',
+        accent: 'border-cyan-500/30',
+        icon: 'credit-card',
+        sub: 'Gold / Platinum'
+      },
+      'Cash / Other': {
+        badge: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
+        accent: 'border-emerald-500/30',
+        icon: 'banknote',
+        sub: 'Direct / Misc'
+      }
+    };
+
+    let state = {
+      transactions: [],
+      categories: [],
+      settings: {
+        monthlyBudget: 4500,
+        geminiApiKey: ''
+      },
+      stagedTransactions: [],
+      attachedImages: [], // { id, name, mimeType, base64Data, dataUrl }
+      trendRange: 6,
+      returnToAddEntryAfterCat: false,
+      chartInstance: null,
+      trendChartInstance: null
+    };
+
+    /**
+     * Helper to look up category metadata (color, icon, budget)
+     */
+    function getCategoryMeta(catName) {
+      return state.categories.find(c => c.name.toLowerCase() === String(catName).toLowerCase()) || {
+        name: catName || 'Other',
+        budget: 0,
+        color: '#64748B',
+        icon: '🏷️',
+        keywords: ''
+      };
+    }
+
+    /**
+     * Realistic Multi-Month Starter Demo Data (Last 6 Months including Current Month)
+     */
+    function getStarterDemoTransactions() {
+      const now = new Date();
+      const getMonthStr = (monthsAgo, day) => {
+        const dt = new Date(now.getFullYear(), now.getMonth() - monthsAgo, Math.min(day, 28));
+        const yyyy = dt.getFullYear();
+        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        return `${yyyy}-${mm}-${dd}`;
+      };
+
+      return [
+        // Current Month (0 months ago)
+        { id: 'demo-0-1', date: getMonthStr(0, 1), merchant: 'Employer Payroll Direct Deposit', amount: 5200.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-0-2', date: getMonthStr(0, 4), merchant: 'Whole Foods Market', amount: 164.85, type: 'expense', account: 'Apple Pay', category: 'Groceries', source: 'Apple Pay Alert', notes: 'Tap to pay', isDemo: true },
+        { id: 'demo-0-3', date: getMonthStr(0, 7), merchant: 'Delta Air Lines', amount: 418.40, type: 'expense', account: 'American Express', category: 'Travel', source: 'Amex Yahoo Alert', notes: 'Card ending in 1008', isDemo: true },
+        { id: 'demo-0-4', date: getMonthStr(0, 10), merchant: 'Sweetgreen & Coffee', amount: 46.50, type: 'expense', account: 'Chase', category: 'Dining', source: 'Chase SMS Alert', notes: 'Sapphire ••4821', isDemo: true },
+        { id: 'demo-0-5', date: getMonthStr(0, 13), merchant: 'ConEdison Electric & Gas', amount: 142.20, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA AutoPay Alert', notes: 'Monthly utility', isDemo: true },
+        { id: 'demo-0-6', date: getMonthStr(0, 16), merchant: 'Target #2190', amount: 128.45, type: 'expense', account: 'Apple Pay', category: 'Shopping', source: 'Apple Pay Alert', notes: 'Household essentials', isDemo: true },
+        { id: 'demo-0-7', date: getMonthStr(0, 19), merchant: 'Osteria Mozza Dinner', amount: 185.00, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: '4x Dining points', isDemo: true },
+        { id: 'demo-0-8', date: getMonthStr(0, 22), merchant: 'Trader Joe\'s', amount: 112.19, type: 'expense', account: 'Chase', category: 'Groceries', source: 'Chase Email Alert', notes: 'Card ••4821', isDemo: true },
+
+        // 1 Month Ago
+        { id: 'demo-1-1', date: getMonthStr(1, 1), merchant: 'Employer Payroll Direct Deposit', amount: 5200.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-1-2', date: getMonthStr(1, 5), merchant: 'Trader Joe\'s & Whole Foods', amount: 540.00, type: 'expense', account: 'Chase', category: 'Groceries', source: 'Chase Email Alert', notes: 'Monthly groceries', isDemo: true },
+        { id: 'demo-1-3', date: getMonthStr(1, 9), merchant: 'Amazon Marketplace', amount: 615.30, type: 'expense', account: 'Chase', category: 'Shopping', source: 'Chase Email Alert', notes: 'Home office gear', isDemo: true },
+        { id: 'demo-1-4', date: getMonthStr(1, 14), merchant: 'Bistro Le Marais & Cafes', amount: 580.40, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: '4x Dining', isDemo: true },
+        { id: 'demo-1-5', date: getMonthStr(1, 18), merchant: 'Marriott Hotels', amount: 890.00, type: 'expense', account: 'American Express', category: 'Travel', source: 'Amex Yahoo Alert', notes: 'Weekend trip', isDemo: true },
+        { id: 'demo-1-6', date: getMonthStr(1, 22), merchant: 'Verizon & Electric Utility', amount: 345.00, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA AutoPay Alert', notes: 'AutoPay', isDemo: true },
+        { id: 'demo-1-7', date: getMonthStr(1, 25), merchant: 'Equinox & CVS Pharmacy', amount: 285.00, type: 'expense', account: 'Apple Pay', category: 'Health', source: 'Apple Pay Alert', notes: 'Wellness', isDemo: true },
+
+        // 2 Months Ago (Slightly over budget month for realistic trend contrast)
+        { id: 'demo-2-1', date: getMonthStr(2, 1), merchant: 'Employer Payroll Direct Deposit', amount: 5200.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-2-2', date: getMonthStr(2, 6), merchant: 'United Airlines', amount: 1240.00, type: 'expense', account: 'American Express', category: 'Travel', source: 'Amex Yahoo Alert', notes: 'Flight booking', isDemo: true },
+        { id: 'demo-2-3', date: getMonthStr(2, 11), merchant: 'Apple Store Fifth Ave', amount: 1199.00, type: 'expense', account: 'Apple Pay', category: 'Shopping', source: 'Apple Pay Alert', notes: 'Apple Card 3% back', isDemo: true },
+        { id: 'demo-2-4', date: getMonthStr(2, 15), merchant: 'Whole Foods Market', amount: 680.50, type: 'expense', account: 'Chase', category: 'Groceries', source: 'Chase Email Alert', notes: 'Groceries', isDemo: true },
+        { id: 'demo-2-5', date: getMonthStr(2, 20), merchant: 'Restaurants & Takeout', amount: 745.20, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: 'Dining out', isDemo: true },
+        { id: 'demo-2-6', date: getMonthStr(2, 24), merchant: 'Utilities & Streaming', amount: 465.00, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA Email Alert', notes: 'Bills', isDemo: true },
+        { id: 'demo-2-7', date: getMonthStr(2, 27), merchant: 'Ticketmaster Concert', amount: 310.00, type: 'expense', account: 'Apple Pay', category: 'Entertainment', source: 'Apple Pay Alert', notes: 'Live show', isDemo: true },
+
+        // 3 Months Ago
+        { id: 'demo-3-1', date: getMonthStr(3, 1), merchant: 'Employer Payroll Direct Deposit', amount: 4950.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-3-2', date: getMonthStr(3, 5), merchant: 'Kroger & Trader Joe\'s', amount: 610.00, type: 'expense', account: 'Chase', category: 'Groceries', source: 'Chase Email Alert', notes: 'Groceries', isDemo: true },
+        { id: 'demo-3-3', date: getMonthStr(3, 12), merchant: 'Dining & Coffee Shops', amount: 495.80, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: 'Dining', isDemo: true },
+        { id: 'demo-3-4', date: getMonthStr(3, 17), merchant: 'Nordstrom & Target', amount: 520.00, type: 'expense', account: 'Apple Pay', category: 'Shopping', source: 'Apple Pay Alert', notes: 'Apparel', isDemo: true },
+        { id: 'demo-3-5', date: getMonthStr(3, 21), merchant: 'Electric, Fiber & Mobile', amount: 360.00, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA AutoPay Alert', notes: 'Utilities', isDemo: true },
+        { id: 'demo-3-6', date: getMonthStr(3, 26), merchant: 'AMC & Spotify', amount: 185.00, type: 'expense', account: 'Apple Pay', category: 'Entertainment', source: 'Apple Pay Alert', notes: 'Subscriptions', isDemo: true },
+
+        // 4 Months Ago
+        { id: 'demo-4-1', date: getMonthStr(4, 1), merchant: 'Employer Payroll Direct Deposit', amount: 4950.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-4-2', date: getMonthStr(4, 4), merchant: 'Freelance Consulting Payout', amount: 850.00, type: 'income', account: 'Chase', category: 'Income', source: 'Chase Email Alert', notes: 'Side project', isDemo: true },
+        { id: 'demo-4-3', date: getMonthStr(4, 8), merchant: 'Whole Foods Market', amount: 645.00, type: 'expense', account: 'Apple Pay', category: 'Groceries', source: 'Apple Pay Alert', notes: 'Groceries', isDemo: true },
+        { id: 'demo-4-4', date: getMonthStr(4, 14), merchant: 'Airbnb Weekend Stay', amount: 720.00, type: 'expense', account: 'Chase', category: 'Travel', source: 'Chase Email Alert', notes: 'Sapphire Travel', isDemo: true },
+        { id: 'demo-4-5', date: getMonthStr(4, 19), merchant: 'Restaurants & Bistros', amount: 530.40, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: 'Dining', isDemo: true },
+        { id: 'demo-4-6', date: getMonthStr(4, 24), merchant: 'ConEdison & Comcast', amount: 355.00, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA AutoPay Alert', notes: 'Bills', isDemo: true },
+
+        // 5 Months Ago
+        { id: 'demo-5-1', date: getMonthStr(5, 1), merchant: 'Employer Payroll Direct Deposit', amount: 4950.00, type: 'income', account: 'Bank of America', category: 'Income', source: 'BoA Email Alert', notes: 'Checking ••9012', isDemo: true },
+        { id: 'demo-5-2', date: getMonthStr(5, 7), merchant: 'Publix & Trader Joe\'s', amount: 590.00, type: 'expense', account: 'Chase', category: 'Groceries', source: 'Chase Email Alert', notes: 'Groceries', isDemo: true },
+        { id: 'demo-5-3', date: getMonthStr(5, 13), merchant: 'Costco Wholesale', amount: 480.25, type: 'expense', account: 'Apple Pay', category: 'Shopping', source: 'Apple Pay Alert', notes: 'Bulk household', isDemo: true },
+        { id: 'demo-5-4', date: getMonthStr(5, 18), merchant: 'Dining & Uber Eats', amount: 440.60, type: 'expense', account: 'American Express', category: 'Dining', source: 'Amex Yahoo Alert', notes: 'Dining', isDemo: true },
+        { id: 'demo-5-5', date: getMonthStr(5, 23), merchant: 'Utilities & Gym', amount: 495.00, type: 'expense', account: 'Bank of America', category: 'Utilities', source: 'BoA AutoPay Alert', notes: 'Monthly', isDemo: true }
+      ];
+    }
+
+    /**
+     * Initialize App on Load
+     */
+    function initApp() {
+      // Load settings
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+        if (savedSettings) {
+          state.settings = { ...state.settings, ...savedSettings };
+        }
+      } catch (e) {
+        console.warn('Settings load fallback', e);
+      }
+
+      // Load categories (merge defaults if missing)
+      try {
+        const savedCats = JSON.parse(localStorage.getItem(STORAGE_KEYS.CATEGORIES));
+        if (Array.isArray(savedCats) && savedCats.length > 0) {
+          state.categories = savedCats;
+        } else {
+          state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+          saveCategories();
+        }
+      } catch (e) {
+        state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      }
+
+      // Load transactions or seed multi-month demo data on very first visit
+      try {
+        const rawTx = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+        if (rawTx === null) {
+          state.transactions = getStarterDemoTransactions();
+          saveTransactions();
+        } else {
+          state.transactions = JSON.parse(rawTx) || [];
+        }
+      } catch (e) {
+        state.transactions = getStarterDemoTransactions();
+      }
+
+      // Default date in manual entry modal to today
+      document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+
+      renderCategorySwatches();
+      syncCategoryDropdowns();
+      updateApiStatusUI();
+      renderAll();
+      lucide.createIcons();
+    }
+
+    function saveTransactions() {
+      localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(state.transactions));
+    }
+
+    function saveCategories() {
+      localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories));
+      syncCategoryDropdowns();
+    }
+
+    function saveSettings() {
+      const goalVal = parseFloat(document.getElementById('settings-budget-goal').value);
+      const keyVal = document.getElementById('settings-api-key').value.trim();
+
+      if (!isNaN(goalVal) && goalVal > 0) {
+        state.settings.monthlyBudget = goalVal;
+      }
+      state.settings.geminiApiKey = keyVal;
+
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+      updateApiStatusUI();
+      renderAll();
+      closeModal('modal-settings');
+      showToast('Settings saved locally.', 'success');
+    }
+
+    function updateApiStatusUI() {
+      const hasKey = Boolean(state.settings.geminiApiKey && state.settings.geminiApiKey.length > 10);
+      const dot = document.getElementById('api-status-dot');
+      const badge = document.getElementById('ai-mode-badge');
+      const engineLabel = document.getElementById('ai-insight-engine-label');
+
+      if (hasKey) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 absolute top-1.5 right-1.5 shadow-[0_0_8px_#10B981]';
+        badge.textContent = 'Gemini AI Ready';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        engineLabel.textContent = 'Engine: Google Gemini AI + Local Analytics';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400 absolute top-1.5 right-1.5';
+        badge.textContent = 'Smart Local';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+        engineLabel.textContent = 'Engine: Built-in Smart Heuristics (Add Gemini Key in Settings for AI)';
+      }
+    }
+
+    /**
+     * Propagate Dynamic Categories Across All Select Dropdowns
+     */
+    function syncCategoryDropdowns() {
+      const filterCat = document.getElementById('filter-category');
+      const entryCat = document.getElementById('entry-category');
+      const trendCat = document.getElementById('trend-category-filter');
+
+      const prevFilter = filterCat.value;
+      const prevEntry = entryCat.value;
+      const prevTrend = trendCat.value;
+
+      const optionsHTML = state.categories.map(c =>
+        `<option value="${escapeHTML(c.name)}">${escapeHTML(c.icon)} ${escapeHTML(c.name)}</option>`
+      ).join('');
+
+      filterCat.innerHTML = `<option value="ALL">All Categories</option>` + optionsHTML;
+      entryCat.innerHTML = optionsHTML;
+      trendCat.innerHTML = `<option value="ALL">All Categories (Full Cashflow)</option>` + optionsHTML;
+
+      if ([...filterCat.options].some(o => o.value === prevFilter)) filterCat.value = prevFilter;
+      if ([...entryCat.options].some(o => o.value === prevEntry)) entryCat.value = prevEntry;
+      if ([...trendCat.options].some(o => o.value === prevTrend)) trendCat.value = prevTrend;
+
+      const countEl = document.getElementById('settings-cat-count');
+      if (countEl) countEl.textContent = state.categories.length;
+    }
+
+    /**
+     * Render All Dashboard Components
+     */
+    function renderAll() {
+      const hasDemo = state.transactions.some(t => t.isDemo);
+      document.getElementById('demo-banner').classList.toggle('hidden', !hasDemo);
+
+      renderDashboard();
+      renderTrendsSection();
+      renderAccountBreakdown();
+      renderLedger();
+      lucide.createIcons();
+    }
+
+    /**
+     * Render Top KPIs, Budget Progress & Category Doughnut Chart
+     */
+    function renderDashboard() {
+      const timeframe = document.getElementById('chart-timeframe')?.value || 'CURRENT_MONTH';
+      const now = new Date();
+      const currentMonthPrefix = now.toISOString().slice(0, 7);
+
+      const mtdTx = state.transactions.filter(t => (t.date || '').startsWith(currentMonthPrefix));
+      const kpiTx = mtdTx.length > 0 ? mtdTx : state.transactions;
+      const chartTx = timeframe === 'CURRENT_MONTH' && mtdTx.length > 0 ? mtdTx : state.transactions;
+
+      const totalIncome = kpiTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalExpense = kpiTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const netCashflow = totalIncome - totalExpense;
+      const budgetLimit = Number(state.settings.monthlyBudget) || 4500;
+      const budgetRemaining = budgetLimit - totalExpense;
+      const budgetPct = Math.min(100, Math.round((totalExpense / budgetLimit) * 100));
+
+      // Remaining days in current month for safe daily spend calculation
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
+      const dailySafe = Math.max(0, budgetRemaining / daysLeft);
+
+      // Update KPI 1: Net Cash Flow
+      const netEl = document.getElementById('kpi-net-cashflow');
+      netEl.textContent = `${netCashflow >= 0 ? '' : '-'}$${Math.abs(netCashflow).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      netEl.className = `text-2xl sm:text-3xl font-bold font-mono tracking-tight ${netCashflow >= 0 ? 'text-white' : 'text-rose-400'}`;
+      document.getElementById('kpi-net-subtitle').textContent = mtdTx.length > 0 ? 'Current month balance' : 'All recorded balance';
+      document.getElementById('kpi-total-income').textContent = `$${totalIncome.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+      document.getElementById('kpi-total-expense').textContent = `$${totalExpense.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+
+      // Update KPI 2: Budget Remaining
+      const remEl = document.getElementById('kpi-budget-remaining');
+      remEl.textContent = `${budgetRemaining >= 0 ? '' : '-'}$${Math.abs(budgetRemaining).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      remEl.className = `text-2xl sm:text-3xl font-bold font-mono tracking-tight ${budgetRemaining >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      document.getElementById('kpi-budget-limit').textContent = `$${budgetLimit.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+
+      const barEl = document.getElementById('kpi-budget-bar');
+      barEl.style.width = `${budgetPct}%`;
+      barEl.className = `h-full rounded-full transition-all duration-500 ${budgetPct > 95 ? 'bg-rose-500' : budgetPct > 75 ? 'bg-amber-400' : 'bg-emerald-500'}`;
+      document.getElementById('kpi-budget-pct').textContent = `${Math.round((totalExpense / budgetLimit) * 100)}% used`;
+      document.getElementById('kpi-daily-safe').textContent = `$${dailySafe.toFixed(0)}/day left`;
+
+      // Category Spending Aggregation
+      const catTotals = {};
+      chartTx.filter(t => t.type === 'expense').forEach(t => {
+        catTotals[t.category] = (catTotals[t.category] || 0) + Number(t.amount || 0);
+      });
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+      // Update KPI 3: Total Spending
+      document.getElementById('kpi-spending-total').textContent = `$${totalExpense.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      document.getElementById('kpi-tx-count').textContent = `${kpiTx.length} transaction${kpiTx.length === 1 ? '' : 's'} recorded`;
+      document.getElementById('kpi-top-category').textContent = sortedCats[0] ? `${sortedCats[0][0]} ($${sortedCats[0][1].toFixed(0)})` : '—';
+
+      // Update KPI 4: AI Snapshot Snippet
+      updateLocalInsightsSnippet(totalIncome, totalExpense, sortedCats, budgetLimit);
+
+      // Render Category Doughnut Chart
+      const ctx = document.getElementById('categoryChart')?.getContext('2d');
+      if (ctx) {
+        if (state.chartInstance) {
+          state.chartInstance.destroy();
+        }
+        const hasData = sortedCats.length > 0;
+        const labels = hasData ? sortedCats.map(c => c[0]) : ['No Expenses'];
+        const values = hasData ? sortedCats.map(c => c[1]) : [1];
+        const colors = hasData ? sortedCats.map(c => getCategoryMeta(c[0]).color) : ['#1E293B'];
+
+        state.chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels,
+            datasets: [{
+              data: values,
+              backgroundColor: colors,
+              borderColor: '#131A26',
+              borderWidth: 3,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '68%',
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                enabled: hasData,
+                backgroundColor: '#0B0F17',
+                borderColor: '#334155',
+                borderWidth: 1,
+                titleColor: '#F8FAFC',
+                bodyColor: '#CBD5E1',
+                callbacks: {
+                  label: (context) => ` $${Number(context.raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                }
+              }
+            }
+          }
+        });
+      }
+
+      // Render Category Legend & Budget Target Bars
+      const legendList = document.getElementById('category-legend-list');
+      const displayCats = state.categories.filter(c => c.name !== 'Income');
+      legendList.innerHTML = displayCats.map(cat => {
+        const spent = catTotals[cat.name] || 0;
+        const cap = Number(cat.budget) || 0;
+        const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 0;
+        const isOver = cap > 0 && spent > cap;
+
+        return `
+          <div class="p-2.5 rounded-xl bg-[#0B0F17]/75 hover:bg-[#0B0F17] border border-[#1E293B] transition group">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <button type="button" onclick="filterByCategory('${escapeHTML(cat.name)}')" class="flex items-center gap-2 min-w-0 text-left cursor-pointer">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${escapeHTML(cat.color)}"></span>
+                <span class="truncate font-medium text-slate-200 group-hover:text-white">${escapeHTML(cat.icon)} ${escapeHTML(cat.name)}</span>
+              </button>
+              <div class="flex items-center gap-2 shrink-0 font-mono">
+                <span class="${isOver ? 'text-rose-400 font-bold' : 'text-slate-200'}">$${spent.toFixed(0)}</span>
+                ${cap > 0 ? `<span class="text-slate-500">/ $${cap.toFixed(0)}</span>` : ''}
+                <button type="button" onclick="openCategoryModal('${escapeHTML(cat.name)}')" title="Edit Category"
+                  class="p-1 rounded text-slate-500 hover:text-indigo-300 hover:bg-[#1E293B] transition cursor-pointer">
+                  <i data-lucide="pencil" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </div>
+            ${cap > 0 ? `
+              <div class="w-full h-1.5 rounded-full bg-[#131A26] overflow-hidden mt-1.5">
+                <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${isOver ? '#F43F5E' : escapeHTML(cat.color)}"></div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Month-to-Month Cashflow, Budget & Spend Trends Section
+     */
+    function setTrendRange(range) {
+      state.trendRange = range;
+      document.querySelectorAll('.trend-range-btn').forEach(btn => {
+        const isMatch = String(btn.dataset.trendRange) === String(range);
+        btn.className = isMatch
+          ? 'trend-range-btn px-2.5 py-1 rounded-lg bg-indigo-500/25 text-indigo-200 font-semibold transition cursor-pointer'
+          : 'trend-range-btn px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition cursor-pointer';
+      });
+      renderTrendsSection();
+    }
+
+    function renderTrendsSection() {
+      const catFilter = document.getElementById('trend-category-filter')?.value || 'ALL';
+      const monthMap = {};
+
+      // Build ordered month buckets from recorded transactions (plus ensure current month exists)
+      const currentMonth = new Date().toISOString().slice(0, 7);
+      monthMap[currentMonth] = { income: 0, expense: 0 };
+
+      state.transactions.forEach(tx => {
+        if (!tx.date || tx.date.length < 7) return;
+        const ym = tx.date.slice(0, 7);
+        if (!monthMap[ym]) monthMap[ym] = { income: 0, expense: 0 };
+
+        if (catFilter === 'ALL') {
+          if (tx.type === 'income') monthMap[ym].income += Number(tx.amount || 0);
+          else monthMap[ym].expense += Number(tx.amount || 0);
+        } else if (tx.category === catFilter) {
+          if (tx.type === 'income') monthMap[ym].income += Number(tx.amount || 0);
+          else monthMap[ym].expense += Number(tx.amount || 0);
+        }
+      });
+
+      let sortedMonths = Object.keys(monthMap).sort();
+      if (state.trendRange !== 'ALL') {
+        const limit = Number(state.trendRange) || 6;
+        sortedMonths = sortedMonths.slice(-limit);
+      }
+
+      const targetBudget = catFilter === 'ALL'
+        ? (Number(state.settings.monthlyBudget) || 4500)
+        : (Number(getCategoryMeta(catFilter).budget) || 0);
+
+      const labels = sortedMonths.map(ym => {
+        const [y, m] = ym.split('-');
+        const dt = new Date(Number(y), Number(m) - 1, 1);
+        return dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+      });
+      const incomeSeries = sortedMonths.map(ym => Number(monthMap[ym].income.toFixed(2)));
+      const expenseSeries = sortedMonths.map(ym => Number(monthMap[ym].expense.toFixed(2)));
+      const netSeries = sortedMonths.map(ym => Number((monthMap[ym].income - monthMap[ym].expense).toFixed(2)));
+      const budgetSeries = sortedMonths.map(() => targetBudget);
+
+      // Update MoM Delta Badges
+      const currIdx = sortedMonths.length - 1;
+      const prevIdx = sortedMonths.length - 2;
+      const currSpend = currIdx >= 0 ? expenseSeries[currIdx] : 0;
+      const prevSpend = prevIdx >= 0 ? expenseSeries[prevIdx] : 0;
+      const currNet = currIdx >= 0 ? netSeries[currIdx] : 0;
+      const prevNet = prevIdx >= 0 ? netSeries[prevIdx] : 0;
+
+      document.getElementById('mom-spend-val').textContent = `$${currSpend.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const spendBadge = document.getElementById('mom-spend-badge');
+      if (prevIdx >= 0 && prevSpend > 0) {
+        const pctDelta = ((currSpend - prevSpend) / prevSpend) * 100;
+        const sign = pctDelta > 0 ? '+' : '';
+        spendBadge.textContent = `${sign}${pctDelta.toFixed(1)}%`;
+        spendBadge.className = pctDelta <= 0
+          ? 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else {
+        spendBadge.textContent = 'First Mo';
+        spendBadge.className = 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300';
+      }
+
+      document.getElementById('mom-net-val').textContent = `${currNet >= 0 ? '+' : '-'}$${Math.abs(currNet).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      const netBadge = document.getElementById('mom-net-badge');
+      if (prevIdx >= 0) {
+        const netDiff = currNet - prevNet;
+        netBadge.textContent = `${netDiff >= 0 ? '+' : '-'}$${Math.abs(netDiff).toFixed(0)}`;
+        netBadge.className = netDiff >= 0
+          ? 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+          : 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30';
+      } else {
+        netBadge.textContent = '—';
+        netBadge.className = 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300';
+      }
+
+      const underCount = targetBudget > 0 ? expenseSeries.filter(v => v <= targetBudget).length : sortedMonths.length;
+      document.getElementById('mom-streak-val').textContent = targetBudget > 0
+        ? `${underCount} of ${sortedMonths.length} mos under budget`
+        : 'No budget cap set';
+      const streakBadge = document.getElementById('mom-streak-badge');
+      const adherenceRatio = sortedMonths.length > 0 ? underCount / sortedMonths.length : 1;
+      streakBadge.textContent = adherenceRatio >= 0.7 ? 'On Track' : 'Watch Spend';
+      streakBadge.className = adherenceRatio >= 0.7
+        ? 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30';
+
+      // Render Multi-Month Bar + Line Combo Chart
+      const trendCtx = document.getElementById('trendChart')?.getContext('2d');
+      if (!trendCtx) return;
+
+      if (state.trendChartInstance) {
+        state.trendChartInstance.destroy();
+      }
+
+      const datasets = [
+        {
+          type: 'bar',
+          label: 'Earnings',
+          data: incomeSeries,
+          backgroundColor: 'rgba(16, 185, 129, 0.75)',
+          borderRadius: 6,
+          barPercentage: 0.65,
+          categoryPercentage: 0.7
+        },
+        {
+          type: 'bar',
+          label: 'Total Spend',
+          data: expenseSeries,
+          backgroundColor: 'rgba(244, 63, 94, 0.78)',
+          borderRadius: 6,
+          barPercentage: 0.65,
+          categoryPercentage: 0.7
+        },
+        {
+          type: 'line',
+          label: 'Net Cashflow',
+          data: netSeries,
+          borderColor: '#6366F1',
+          backgroundColor: '#6366F1',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.3
+        }
+      ];
+
+      if (targetBudget > 0) {
+        datasets.push({
+          type: 'line',
+          label: 'Monthly Budget Target',
+          data: budgetSeries,
+          borderColor: '#F59E0B',
+          borderWidth: 2,
+          borderDash: [6, 6],
+          pointRadius: 0,
+          fill: false
+        });
+      }
+
+      state.trendChartInstance = new Chart(trendCtx, {
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              labels: {
+                color: '#CBD5E1',
+                usePointStyle: true,
+                boxWidth: 8,
+                font: { size: 11, family: 'Inter' }
+              }
+            },
+            tooltip: {
+              backgroundColor: '#0B0F17',
+              borderColor: '#334155',
+              borderWidth: 1,
+              titleColor: '#F8FAFC',
+              bodyColor: '#CBD5E1',
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: $${Number(ctx.raw).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(30, 41, 59, 0.5)' },
+              ticks: { color: '#94A3B8', font: { size: 11 } }
+            },
+            y: {
+              grid: { color: 'rgba(30, 41, 59, 0.5)' },
+              ticks: {
+                color: '#94A3B8',
+                font: { size: 11, family: 'JetBrains Mono' },
+                callback: (val) => `$${Number(val).toLocaleString()}`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    /**
+     * Custom Category Swatches & Modal Management
+     */
+    function renderCategorySwatches() {
+      const container = document.getElementById('cat-color-swatches');
+      const hiddenInput = document.getElementById('cat-color');
+      if (!container || !hiddenInput) return;
+
+      const selected = hiddenInput.value || SWATCH_PALETTE[0];
+      container.innerHTML = SWATCH_PALETTE.map(hex => {
+        const isActive = hex.toLowerCase() === selected.toLowerCase();
+        return `
+          <button type="button" onclick="selectCategoryColor('${hex}')"
+            class="w-7 h-7 rounded-full transition transform cursor-pointer ${isActive ? 'ring-2 ring-white scale-110' : 'opacity-80 hover:opacity-100'}"
+            style="background-color: ${hex}" title="${hex}">
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategoryColor(hex) {
+      document.getElementById('cat-color').value = hex;
+      renderCategorySwatches();
+    }
+
+    function openCategoryModal(categoryName = null, returnToAddEntry = false) {
+      state.returnToAddEntryAfterCat = Boolean(returnToAddEntry);
+      const titleEl = document.getElementById('modal-category-title');
+      const origInput = document.getElementById('cat-edit-original-name');
+      const iconInput = document.getElementById('cat-icon');
+      const nameInput = document.getElementById('cat-name');
+      const budgetInput = document.getElementById('cat-budget');
+      const colorInput = document.getElementById('cat-color');
+      const keywordsInput = document.getElementById('cat-keywords');
+      const deleteBtn = document.getElementById('btn-delete-category');
+
+      if (categoryName) {
+        const cat = getCategoryMeta(categoryName);
+        titleEl.textContent = `Edit Category: ${cat.name}`;
+        origInput.value = cat.name;
+        iconInput.value = cat.icon || '🏷️';
+        nameInput.value = cat.name;
+        budgetInput.value = Number(cat.budget || 0);
+        colorInput.value = cat.color || SWATCH_PALETTE[0];
+        keywordsInput.value = cat.keywords || '';
+        deleteBtn.classList.toggle('hidden', Boolean(cat.isDefault));
+      } else {
+        titleEl.textContent = 'New Budget Category';
+        origInput.value = '';
+        iconInput.value = '🏷️';
+        nameInput.value = '';
+        budgetInput.value = 300;
+        colorInput.value = SWATCH_PALETTE[Math.floor(Math.random() * SWATCH_PALETTE.length)];
+        keywordsInput.value = '';
+        deleteBtn.classList.add('hidden');
+      }
+
+      renderCategorySwatches();
+      openModal('modal-category');
+    }
+
+    function handleCategorySubmit(e) {
+      e.preventDefault();
+      const origName = document.getElementById('cat-edit-original-name').value.trim();
+      const icon = document.getElementById('cat-icon').value.trim() || '🏷️';
+      const name = document.getElementById('cat-name').value.trim();
+      const budget = Math.max(0, parseFloat(document.getElementById('cat-budget').value) || 0);
+      const color = document.getElementById('cat-color').value || '#10B981';
+      const keywords = document.getElementById('cat-keywords').value.trim();
+
+      if (!name) return;
+
+      if (origName) {
+        const idx = state.categories.findIndex(c => c.name.toLowerCase() === origName.toLowerCase());
+        if (idx !== -1) {
+          const isDefault = state.categories[idx].isDefault;
+          state.categories[idx] = { name, budget, color, icon, keywords, isDefault };
+          if (origName !== name) {
+            state.transactions.forEach(t => {
+              if (t.category === origName) t.category = name;
+            });
+            saveTransactions();
+          }
+        }
+        showToast(`Updated category "${name}".`, 'success');
+      } else {
+        const exists = state.categories.some(c => c.name.toLowerCase() === name.toLowerCase());
+        if (exists) {
+          showToast(`Category "${name}" already exists.`, 'error');
+          return;
+        }
+        state.categories.push({ name, budget, color, icon, keywords, isDefault: false });
+        showToast(`Created category "${name}".`, 'success');
+      }
+
+      saveCategories();
+      renderAll();
+      closeModal('modal-category');
+
+      if (state.returnToAddEntryAfterCat) {
+        state.returnToAddEntryAfterCat = false;
+        const entrySelect = document.getElementById('entry-category');
+        if (entrySelect) entrySelect.value = name;
+      }
+    }
+
+    function deleteCurrentCategory() {
+      const origName = document.getElementById('cat-edit-original-name').value.trim();
+      if (!origName) return;
+      state.categories = state.categories.filter(c => c.name !== origName);
+      state.transactions.forEach(t => {
+        if (t.category === origName) t.category = 'Other';
+      });
+      saveCategories();
+      saveTransactions();
+      renderAll();
+      closeModal('modal-category');
+      showToast(`Deleted "${origName}" and moved transactions to Other.`, 'info');
+    }
+
+    /**
+     * Render Accounts & Wallets Breakdown
+     */
+    function renderAccountBreakdown() {
+      const container = document.getElementById('account-cards-container');
+      if (!container) return;
+
+      const accounts = ['Apple Pay', 'Chase', 'Bank of America', 'American Express', 'Cash / Other'];
+      const activeAccount = document.getElementById('filter-account')?.value || 'ALL';
+
+      container.innerHTML = accounts.map(acc => {
+        const meta = ACCOUNT_META[acc] || ACCOUNT_META['Cash / Other'];
+        const accTx = state.transactions.filter(t => t.account === acc);
+        const spent = accTx.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const income = accTx.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+        const isSelected = activeAccount === acc;
+
+        return `
+          <button type="button" onclick="filterByAccount('${acc}')"
+            class="w-full text-left p-3.5 rounded-xl bg-[#0B0F17] hover:bg-[#182130] border transition flex items-center justify-between gap-3 cursor-pointer ${isSelected ? 'border-emerald-400 ring-1 ring-emerald-400/40' : meta.accent}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl ${meta.badge} flex items-center justify-center shrink-0">
+                <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-white truncate">${escapeHTML(acc)}</div>
+                <div class="text-[11px] text-slate-400 truncate">${escapeHTML(meta.sub)} • ${accTx.length} tx</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0 font-mono">
+              <div class="text-sm font-bold text-slate-100">$${spent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              ${income > 0 ? `<div class="text-[11px] text-emerald-400">+$${income.toLocaleString('en-US', { maximumFractionDigits: 0 })} in</div>` : `<div class="text-[11px] text-slate-500">spend</div>`}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function filterByAccount(account) {
+      const sel = document.getElementById('filter-account');
+      if (sel) {
+        sel.value = sel.value === account ? 'ALL' : account;
+      }
+      renderAccountBreakdown();
+      renderLedger();
+    }
+
+    function filterByCategory(category) {
+      const sel = document.getElementById('filter-category');
+      if (sel) {
+        sel.value = sel.value === category ? 'ALL' : category;
+      }
+      renderLedger();
+    }
+
+    /**
+     * Render Interactive Transaction Ledger
+     */
+    function renderLedger() {
+      const tbody = document.getElementById('ledger-tbody');
+      const emptyEl = document.getElementById('ledger-empty');
+      if (!tbody) return;
+
+      const query = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+      const accFilter = document.getElementById('filter-account')?.value || 'ALL';
+      const catFilter = document.getElementById('filter-category')?.value || 'ALL';
+
+      const filtered = state.transactions
+        .filter(t => {
+          if (accFilter !== 'ALL' && t.account !== accFilter) return false;
+          if (catFilter !== 'ALL' && t.category !== catFilter) return false;
+          if (query) {
+            const hay = `${t.merchant} ${t.notes || ''} ${t.account} ${t.category} ${t.source || ''}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      tbody.innerHTML = filtered.map(tx => {
+        const meta = ACCOUNT_META[tx.account] || ACCOUNT_META['Cash / Other'];
+        const isIncome = tx.type === 'income';
+        const catOptions = state.categories.map(c =>
+          `<option value="${escapeHTML(c.name)}" ${c.name === tx.category ? 'selected' : ''}>${escapeHTML(c.icon)} ${escapeHTML(c.name)}</option>`
+        ).join('');
+
+        return `
+          <tr class="hover:bg-[#182130]/65 transition">
+            <td class="py-3.5 px-4 font-mono text-xs text-slate-400 whitespace-nowrap">${escapeHTML(tx.date || '')}</td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-100 text-xs sm:text-sm">${escapeHTML(tx.merchant)}</div>
+              ${tx.notes ? `<div class="text-[11px] text-slate-400 mt-0.5">${escapeHTML(tx.notes)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium ${meta.badge}">
+                ${escapeHTML(tx.account)}
+              </span>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <select onchange="updateTransactionCategory('${escapeHTML(tx.id)}', this.value)"
+                class="bg-[#0B0F17] border border-[#1E293B] hover:border-slate-600 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 cursor-pointer">
+                ${catOptions}
+              </select>
+            </td>
+            <td class="py-3.5 px-4 whitespace-nowrap">
+              <span class="text-[11px] text-slate-400">${escapeHTML(tx.source || 'Manual')}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-mono font-semibold whitespace-nowrap ${isIncome ? 'text-emerald-400' : 'text-slate-100'}">
+              ${isIncome ? '+' : '-'}$${Number(tx.amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </td>
+            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+              <button type="button" onclick="deleteTransaction('${escapeHTML(tx.id)}')" title="Delete Transaction"
+                class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function updateTransactionCategory(id, newCategory) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (tx) {
+        tx.category = newCategory;
+        saveTransactions();
+        renderAll();
+        showToast(`Updated category to ${newCategory}.`, 'success');
+      }
+    }
+
+    function deleteTransaction(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveTransactions();
+      renderAll();
+      showToast('Transaction removed.', 'info');
+    }
+
+    /**
+     * Manual Entry Form Handlers
+     */
+    function toggleEntryTypeUI() {
+      const type = document.querySelector('input[name="entryType"]:checked')?.value || 'expense';
+      const catSelect = document.getElementById('entry-category');
+      if (catSelect && type === 'income') {
+        catSelect.value = 'Income';
+      }
+    }
+
+    function handleManualSubmit(e) {
+      e.preventDefault();
+      const type = document.querySelector('input[name="entryType"]:checked')?.value || 'expense';
+      const amount = parseFloat(document.getElementById('entry-amount').value);
+      const date = document.getElementById('entry-date').value;
+      const merchant = document.getElementById('entry-merchant').value.trim();
+      const account = document.getElementById('entry-account').value;
+      const category = document.getElementById('entry-category').value;
+      const notes = document.getElementById('entry-notes').value.trim();
+
+      if (isNaN(amount) || amount <= 0 || !merchant || !date) return;
+
+      state.transactions.unshift({
+        id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date,
+        merchant,
+        amount: Number(amount.toFixed(2)),
+        type,
+        account,
+        category,
+        source: 'Manual Entry',
+        notes,
+        isDemo: false
+      });
+
+      saveTransactions();
+      renderAll();
+      document.getElementById('form-manual-entry').reset();
+      document.getElementById('entry-date').value = new Date().toISOString().split('T')[0];
+      closeModal('modal-add-entry');
+      showToast(`Added ${type === 'income' ? 'earning' : 'spend'}: ${merchant} ($${amount.toFixed(2)})`, 'success');
+    }
+
+    /**
+     * Receipt & Apple Pay Screenshot Image Ingestion + Paste Support
+     */
+    document.addEventListener('paste', (e) => {
+      const ingestModal = document.getElementById('modal-ingest');
+      if (!ingestModal || ingestModal.classList.contains('hidden')) return;
+      const items = e.clipboardData?.items || [];
+      const imageFiles = [];
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) imageFiles.push(file);
+        }
+      }
+      if (imageFiles.length > 0) {
+        e.preventDefault();
+        processAttachedImageFiles(imageFiles);
+      }
+    });
+
+    function handleImageUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length > 0) processAttachedImageFiles(files);
+      e.target.value = '';
+    }
+
+    function handleImageDrop(e) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('border-emerald-400', 'bg-emerald-500/5');
+      const files = Array.from(e.dataTransfer?.files || []).filter(f => f.type.startsWith('image/'));
+      if (files.length > 0) processAttachedImageFiles(files);
+    }
+
+    async function processAttachedImageFiles(files) {
+      for (const file of files) {
+        try {
+          const compressed = await compressImageToDataUrl(file, 1400, 0.85);
+          state.attachedImages.push({
+            id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: file.name || 'Screenshot.png',
+            mimeType: 'image/jpeg',
+            base64Data: compressed.split(',')[1],
+            dataUrl: compressed
+          });
+        } catch (err) {
+          console.error('Image load error:', err);
+          showToast(`Could not load image ${file.name}.`, 'error');
+        }
+      }
+      renderAttachedImagePreviews();
+      showToast(`Attached ${files.length} image${files.length > 1 ? 's' : ''} for receipt/screenshot scanning.`, 'success');
+    }
+
+    function compressImageToDataUrl(file, maxDim = 1400, quality = 0.85) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width > height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderAttachedImagePreviews() {
+      const countEl = document.getElementById('attached-images-count');
+      const gridEl = document.getElementById('ingest-image-previews');
+      if (!countEl || !gridEl) return;
+
+      countEl.textContent = `${state.attachedImages.length} image${state.attachedImages.length === 1 ? '' : 's'} attached`;
+
+      if (state.attachedImages.length === 0) {
+        gridEl.classList.add('hidden');
+        gridEl.innerHTML = '';
+        return;
+      }
+
+      gridEl.classList.remove('hidden');
+      gridEl.innerHTML = state.attachedImages.map(img => `
+        <div class="relative group rounded-xl overflow-hidden border border-[#334155] bg-[#131A26] aspect-video">
+          <img src="${img.dataUrl}" alt="${escapeHTML(img.name)}" class="w-full h-full object-cover" />
+          <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 py-1 text-[10px] text-slate-200 truncate">
+            ${escapeHTML(img.name)}
+          </div>
+          <button type="button" onclick="removeAttachedImage('${img.id}')" title="Remove image"
+            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 hover:bg-rose-600 text-white flex items-center justify-center transition cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function removeAttachedImage(id) {
+      state.attachedImages = state.attachedImages.filter(i => i.id !== id);
+      renderAttachedImagePreviews();
+    }
+
+    function clearIngestModal() {
+      document.getElementById('ingest-textarea').value = '';
+      state.attachedImages = [];
+      state.stagedTransactions = [];
+      renderAttachedImagePreviews();
+      document.getElementById('parsed-preview-section').classList.add('hidden');
+    }
+
+    function handleFileUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const ta = document.getElementById('ingest-textarea');
+          ta.value = (ta.value ? ta.value + '\n\n---\n\n' : '') + String(ev.target.result || '');
+        };
+        reader.readAsText(file);
+      });
+      e.target.value = '';
+      showToast(`Loaded ${files.length} text/email file(s).`, 'success');
+    }
+
+    function loadSampleAlerts() {
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('ingest-textarea').value = [
+        `Apple Pay: You spent $24.60 at STARBUCKS STORE #08921 on ${today} using Apple Card.`,
+        `Chase: You made a $94.18 transaction with TRADER JOE'S #104 on ${today} with your Sapphire card ending in 4821.`,
+        `American Express: A charge of $142.80 at DELTA AIR LINES was approved on ${today} for card ending in 1008.`,
+        `Bank of America Alert: Direct Deposit of $2,600.00 from EMPLOYER PAYROLL posted to Checking ••9012 on ${today}.`
+      ].join('\n\n');
+      showToast('Loaded sample Yahoo Mail & SMS alerts.', 'info');
+    }
+
+    /**
+     * Smart Offline Alert + OCR Receipt/Screenshot Parser
+     */
+    async function parseAlertsOffline() {
+      const rawText = document.getElementById('ingest-textarea').value.trim();
+      const hasImages = state.attachedImages.length > 0;
+
+      if (!rawText && !hasImages) {
+        showToast('Paste an alert message or attach a receipt/screenshot first.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-parse-offline');
+      const origHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Scanning...</span>`;
+      lucide.createIcons();
+
+      try {
+        let combinedChunks = [];
+        if (rawText) {
+          combinedChunks.push(...rawText.split(/\n{2,}|---+/).map(c => c.trim()).filter(Boolean));
+        }
+
+        // Run Tesseract.js OCR on attached receipt / Apple Pay screenshots if present
+        if (hasImages && window.Tesseract) {
+          showToast(`Running offline OCR on ${state.attachedImages.length} image(s)...`, 'info');
+          for (const img of state.attachedImages) {
+            const res = await Tesseract.recognize(img.dataUrl, 'eng');
+            const ocrText = (res?.data?.text || '').trim();
+            if (ocrText) {
+              combinedChunks.push(`[Image OCR: ${img.name}]\n${ocrText}`);
+            }
+          }
+        }
+
+        const parsed = [];
+        for (const chunk of combinedChunks) {
+          const item = extractTransactionFromTextChunk(chunk);
+          if (item) parsed.push(item);
+        }
+
+        if (parsed.length === 0) {
+          showToast('Could not detect dollar amounts. Try Gemini AI parsing or manual entry.', 'error');
+        } else {
+          state.stagedTransactions = parsed;
+          renderStagedTransactions();
+          showToast(`Extracted ${parsed.length} transaction(s)! Review below.`, 'success');
+        }
+      } catch (err) {
+        console.error('Offline parse error:', err);
+        showToast('Error scanning input: ' + (err.message || 'Unknown error'), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+        lucide.createIcons();
+      }
+    }
+
+    function extractTransactionFromTextChunk(chunk) {
+      const isImageOCR = chunk.startsWith('[Image OCR:');
+      const lower = chunk.toLowerCase();
+
+      // Match dollar amounts (prefer Total/Amount lines on receipts, else first $XX.XX)
+      let amount = null;
+      const totalMatch = chunk.match(/(?:total|amount|charged|spent|deposit|paid)[^\d$]{0,15}\$?\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/i);
+      const dollarMatches = [...chunk.matchAll(/\$\s*([0-9]{1,3}(?:,[0-9]{3})*\.[0-9]{2})/g)];
+
+      if (totalMatch) {
+        amount = parseFloat(totalMatch[1].replace(/,/g, ''));
+      } else if (dollarMatches.length > 0) {
+        // On receipts, largest dollar figure is typically the final total
+        const nums = dollarMatches.map(m => parseFloat(m[1].replace(/,/g, '')));
+        amount = isImageOCR ? Math.max(...nums) : nums[0];
+      }
+
+      if (!amount || isNaN(amount) || amount <= 0) return null;
+
+      const isIncome = /(direct deposit|payroll|credited|refund|deposit of|payment received|incoming)/i.test(lower);
+      const account = detectAccountFromChunk(chunk);
+      const date = parseDateFromChunk(chunk);
+
+      // Extract Merchant
+      let merchant = '';
+      const atWithMatch = chunk.match(/(?:at|with|from|merchant[:\s]+)\s+([A-Z0-9][A-Za-z0-9&'.\-\s#]{2,36})(?=\s+(?:on|for|with|using|posted|was|ending|card|\$|\n)|$)/i);
+      if (atWithMatch) {
+        merchant = atWithMatch[1].trim();
+      } else {
+        const lines = chunk.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('[Image OCR:') && !/^\$?\d/.test(l));
+        merchant = (lines[0] || 'Card Transaction').slice(0, 40);
+      }
+
+      merchant = merchant.replace(/\s+/g, ' ').replace(/[-:]+$/, '').trim();
+      const category = isIncome ? 'Income' : inferCategoryFromMerchant(merchant + ' ' + chunk);
+
+      return {
+        id: 'staged-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date,
+        merchant: merchant || 'Merchant Charge',
+        amount: Number(amount.toFixed(2)),
+        type: isIncome ? 'income' : 'expense',
+        account,
+        category,
+        source: isImageOCR ? 'Screenshot / Receipt OCR' : `${account} Alert`,
+        notes: isImageOCR ? 'Extracted from uploaded image' : 'Parsed from alert'
+      };
+    }
+
+    function detectAccountFromChunk(text) {
+      const t = text.toLowerCase();
+      if (t.includes('apple pay') || t.includes('apple card') || t.includes('wallet')) return 'Apple Pay';
+      if (t.includes('chase') || t.includes('sapphire') || t.includes('freedom')) return 'Chase';
+      if (t.includes('american express') || t.includes('amex')) return 'American Express';
+      if (t.includes('bank of america') || t.includes('bofa') || t.includes('boa')) return 'Bank of America';
+      return 'Apple Pay';
+    }
+
+    function parseDateFromChunk(text) {
+      const isoMatch = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+      if (isoMatch) return isoMatch[1];
+
+      const slashMatch = text.match(/\b(\d{1,2})\/(\d{1,2})\/(20\d{2}|\d{2})\b/);
+      if (slashMatch) {
+        const m = slashMatch[1].padStart(2, '0');
+        const d = slashMatch[2].padStart(2, '0');
+        const y = slashMatch[3].length === 2 ? '20' + slashMatch[3] : slashMatch[3];
+        return `${y}-${m}-${d}`;
+      }
+
+      const monthNames = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+      const textMonth = text.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(\d{1,2}),?\s+(20\d{2})\b/i);
+      if (textMonth) {
+        const m = monthNames[textMonth[1].slice(0, 3).toLowerCase()];
+        const d = textMonth[2].padStart(2, '0');
+        return `${textMonth[3]}-${m}-${d}`;
+      }
+
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function inferCategoryFromMerchant(text) {
+      const lower = text.toLowerCase();
+      // Prioritize user-created custom categories first
+      const orderedCats = [
+        ...state.categories.filter(c => !c.isDefault),
+        ...state.categories.filter(c => c.isDefault)
+      ];
+      for (const cat of orderedCats) {
+        if (!cat.keywords) continue;
+        const keys = cat.keywords.split(',').map(k => k.trim().toLowerCase()).filter(Boolean);
+        if (keys.some(k => lower.includes(k))) {
+          return cat.name;
+        }
+      }
+      return 'Other';
+    }
+
+    /**
+     * Multimodal Gemini AI Parser (Text Alerts + Receipt & Apple Pay Screenshots)
+     */
+    async function parseAlertsWithGemini() {
+      const apiKey = state.settings.geminiApiKey;
+      if (!apiKey) {
+        showToast('Add your Gemini API key in Settings first (or use Smart Parse Offline).', 'info');
+        openModal('modal-settings');
+        return;
+      }
+
+      const rawText = document.getElementById('ingest-textarea').value.trim();
+      const hasImages = state.attachedImages.length > 0;
+      if (!rawText && !hasImages) {
+        showToast('Paste alert text or attach a receipt/screenshot first.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-parse-gemini');
+      const origHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Analyzing...</span>`;
+      lucide.createIcons();
+
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const validCategories = state.categories.map(c => c.name).join(', ');
+        const prompt = `Extract all financial transactions from the provided bank/card alert text and/or receipt & Apple Pay screenshots.
+Today's date is ${today}.
+Return ONLY a valid JSON array (no markdown fences) where each object has:
+- "date": "YYYY-MM-DD"
+- "merchant": clean merchant or payer name
+- "amount": positive number
+- "type": "expense" or "income"
+- "account": one of "Apple Pay", "Chase", "Bank of America", "American Express", "Cash / Other"
+- "category": best match from [${validCategories}]
+- "notes": short helpful detail (e.g. card last 4 digits, Apple Pay tap, receipt items)
+
+Text alerts (if any):
+${rawText || '(None - extract from attached images)'}`;
+
+        const parts = [{ text: prompt }];
+        for (const img of state.attachedImages) {
+          parts.push({
+            inlineData: {
+              mimeType: img.mimeType,
+              data: img.base64Data
+            }
+          });
+        }
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.error?.message || 'Gemini API error');
+        }
+
+        const rawJson = data.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+        const items = JSON.parse(rawJson);
+
+        if (!Array.isArray(items) || items.length === 0) {
+          showToast('Gemini found no transactions in the provided input.', 'info');
+          return;
+        }
+
+        state.stagedTransactions = items.map((item, idx) => ({
+          id: 'staged-ai-' + Date.now() + '-' + idx,
+          date: item.date || today,
+          merchant: item.merchant || 'Parsed Merchant',
+          amount: Math.abs(Number(item.amount) || 0),
+          type: item.type === 'income' ? 'income' : 'expense',
+          account: ACCOUNT_META[item.account] ? item.account : 'Apple Pay',
+          category: state.categories.some(c => c.name === item.category) ? item.category : 'Other',
+          source: hasImages ? 'Gemini Vision AI' : 'Gemini Alert AI',
+          notes: item.notes || ''
+        }));
+
+        renderStagedTransactions();
+        showToast(`Gemini extracted ${state.stagedTransactions.length} transaction(s)!`, 'success');
+      } catch (err) {
+        console.error('Gemini parse error:', err);
+        showToast(`Gemini Parse Failed: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+        lucide.createIcons();
+      }
+    }
+
+    function renderStagedTransactions() {
+      const section = document.getElementById('parsed-preview-section');
+      const list = document.getElementById('parsed-preview-list');
+      const countEl = document.getElementById('parsed-count');
+
+      countEl.textContent = state.stagedTransactions.length;
+      section.classList.remove('hidden');
+
+      list.innerHTML = state.stagedTransactions.map((item, idx) => `
+        <div class="p-3 rounded-xl bg-[#0B0F17] border border-[#1E293B] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="space-y-0.5">
+            <div class="font-semibold text-white">${escapeHTML(item.merchant)}</div>
+            <div class="text-slate-400 font-mono">${escapeHTML(item.date)} • ${escapeHTML(item.account)} • ${escapeHTML(item.category)}</div>
+          </div>
+          <div class="flex items-center gap-3 self-end sm:self-center">
+            <span class="font-mono font-bold text-sm ${item.type === 'income' ? 'text-emerald-400' : 'text-rose-400'}">
+              ${item.type === 'income' ? '+' : '-'}$${Number(item.amount).toFixed(2)}
+            </span>
+            <button type="button" onclick="removeStagedItem(${idx})" class="text-slate-500 hover:text-rose-400 cursor-pointer" title="Discard">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function removeStagedItem(index) {
+      state.stagedTransactions.splice(index, 1);
+      if (state.stagedTransactions.length === 0) {
+        document.getElementById('parsed-preview-section').classList.add('hidden');
+      } else {
+        renderStagedTransactions();
+      }
+    }
+
+    function commitParsedTransactions() {
+      if (state.stagedTransactions.length === 0) return;
+      const count = state.stagedTransactions.length;
+      state.stagedTransactions.forEach(item => {
+        state.transactions.unshift({
+          ...item,
+          id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          isDemo: false
+        });
+      });
+      saveTransactions();
+      clearIngestModal();
+      renderAll();
+      closeModal('modal-ingest');
+      showToast(`Added ${count} parsed transaction(s) to your budget!`, 'success');
+    }
+
+    /**
+     * AI Financial Insights (Local Snapshot + Modal + Optional Gemini Deep Dive)
+     */
+    function updateLocalInsightsSnippet(income, expense, sortedCats, budgetLimit) {
+      const el = document.getElementById('kpi-ai-snippet');
+      if (!el) return;
+
+      if (expense === 0 && income === 0) {
+        el.textContent = 'Add manual entries or paste Yahoo Mail / Apple Pay alerts to unlock cash flow insights.';
+        return;
+      }
+
+      const pct = Math.round((expense / budgetLimit) * 100);
+      const topCat = sortedCats[0] ? `${sortedCats[0][0]} ($${sortedCats[0][1].toFixed(0)})` : 'varied categories';
+      const savingsRate = income > 0 ? Math.round(((income - expense) / income) * 100) : 0;
+
+      el.textContent = `You've used ${pct}% of your $${budgetLimit.toLocaleString()} monthly budget with top spend in ${topCat}. ${income > 0 ? `Current savings rate is ${savingsRate}%.` : ''}`;
+    }
+
+    function openAIInsightsModal() {
+      renderLocalInsightsModal();
+      openModal('modal-ai-insights');
+    }
+
+    function renderLocalInsightsModal() {
+      const container = document.getElementById('ai-insights-content');
+      const now = new Date();
+      const ym = now.toISOString().slice(0, 7);
+      const mtd = state.transactions.filter(t => (t.date || '').startsWith(ym));
+      const scope = mtd.length > 0 ? mtd : state.transactions;
+
+      const income = scope.filter(t => t.type === 'income').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const expense = scope.filter(t => t.type === 'expense').reduce((s, t) => s + Number(t.amount || 0), 0);
+      const budgetLimit = Number(state.settings.monthlyBudget) || 4500;
+      const net = income - expense;
+
+      const overBudgetCats = state.categories.filter(c => {
+        if (!c.budget || c.budget <= 0) return false;
+        const spent = scope.filter(t => t.type === 'expense' && t.category === c.name).reduce((s, t) => s + Number(t.amount || 0), 0);
+        return spent > c.budget;
+      });
+
+      const largestTx = [...scope].filter(t => t.type === 'expense').sort((a, b) => b.amount - a.amount)[0];
+
+      container.innerHTML = `
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B] space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Cash Flow Health</div>
+          <p class="text-sm text-slate-200">
+            Net cash flow is <strong class="font-mono ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${net >= 0 ? '+' : '-'}$${Math.abs(net).toFixed(2)}</strong>
+            (${Math.round((expense / budgetLimit) * 100)}% of your $${budgetLimit.toLocaleString()} monthly target spent).
+          </p>
+        </div>
+
+        <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B] space-y-1.5">
+          <div class="text-xs font-semibold uppercase tracking-wider text-indigo-400">Category Pacing &amp; Alerts</div>
+          <p class="text-sm text-slate-200">
+            ${overBudgetCats.length > 0
+              ? `Heads up: You exceeded your target budget in <strong>${overBudgetCats.map(c => escapeHTML(c.name)).join(', ')}</strong>.`
+              : `Great pacing — all budgeted categories are currently within their monthly target limits.`}
+          </p>
+        </div>
+
+        ${largestTx ? `
+          <div class="p-4 rounded-xl bg-[#0B0F17] border border-[#1E293B] space-y-1.5">
+            <div class="text-xs font-semibold uppercase tracking-wider text-amber-400">Largest Single Charge</div>
+            <p class="text-sm text-slate-200">
+              <strong>${escapeHTML(largestTx.merchant)}</strong> for <span class="font-mono font-semibold text-white">$${Number(largestTx.amount).toFixed(2)}</span> on ${escapeHTML(largestTx.account)} (${escapeHTML(largestTx.date)}).
+            </p>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    async function generateDeepGeminiInsights() {
+      const apiKey = state.settings.geminiApiKey;
+      if (!apiKey) {
+        showToast('Add your Gemini API key in Settings to generate deep AI insights.', 'info');
+        closeModal('modal-ai-insights');
+        openModal('modal-settings');
+        return;
+      }
+
+      const btn = document.getElementById('btn-deep-gemini');
+      const origHTML = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i><span>Thinking...</span>`;
+      lucide.createIcons();
+
+      try {
+        const recent = state.transactions.slice(0, 45).map(t => `${t.date}: ${t.merchant} ($${t.amount}, ${t.type}, ${t.account}, ${t.category})`).join('\n');
+        const prompt = `You are a sharp, encouraging personal finance advisor like Quicken Simplifi.
+Monthly budget goal: $${state.settings.monthlyBudget}.
+Recent transactions:
+${recent}
+
+Provide 3 concise, high-impact bullet points (Cash Flow Verdict, Card Rewards/Account Tip across Apple Pay/Chase/Amex/BoA, and 1 Actionable Savings Move). Keep under 160 words, plain text with bullet points.`;
+
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error?.message || 'Gemini request failed');
+
+        const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No insights returned.';
+        document.getElementById('ai-insights-content').innerHTML = `
+          <div class="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/30 whitespace-pre-line text-sm text-slate-100 leading-relaxed">
+            ${escapeHTML(reply)}
+          </div>
+        `;
+        showToast('Generated personalized Gemini AI insights.', 'success');
+      } catch (err) {
+        showToast(`Gemini Error: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHTML;
+        lucide.createIcons();
+      }
+    }
+
+    /**
+     * Demo Data & Export / Import Utilities
+     */
+    function clearDemoData() {
+      state.transactions = state.transactions.filter(t => !t.isDemo);
+      saveTransactions();
+      renderAll();
+      showToast('Demo transactions cleared.', 'info');
+    }
+
+    function reseedMultiMonthDemo() {
+      const nonDemo = state.transactions.filter(t => !t.isDemo);
+      state.transactions = [...nonDemo, ...getStarterDemoTransactions()];
+      saveTransactions();
+      renderAll();
+      closeModal('modal-settings');
+      showToast('Loaded 6-month demo data.', 'success');
+    }
+
+    function exportCSV() {
+      const headers = ['Date', 'Merchant', 'Account', 'Category', 'Type', 'Amount', 'Source', 'Notes'];
+      const rows = state.transactions.map(t => [
+        t.date,
+        `"${String(t.merchant || '').replace(/"/g, '""')}"`,
+        `"${String(t.account || '').replace(/"/g, '""')}"`,
+        `"${String(t.category || '').replace(/"/g, '""')}"`,
+        t.type,
+        Number(t.amount || 0).toFixed(2),
+        `"${String(t.source || '').replace(/"/g, '""')}"`,
+        `"${String(t.notes || '').replace(/"/g, '""')}"`
+      ].join(','));
+
+      const csv = [headers.join(','), ...rows].join('\n');
+      downloadFile(csv, `ledgerai-export-${new Date().toISOString().slice(0, 10)}.csv`, 'text/csv');
+      showToast('Exported CSV file.', 'success');
+    }
+
+    function exportJSON() {
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        settings: { monthlyBudget: state.settings.monthlyBudget },
+        categories: state.categories,
+        transactions: state.transactions
+      }, null, 2);
+      downloadFile(payload, `ledgerai-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      showToast('Exported JSON backup.', 'success');
+    }
+
+    function importJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (Array.isArray(parsed.transactions)) state.transactions = parsed.transactions;
+          if (Array.isArray(parsed.categories) && parsed.categories.length > 0) state.categories = parsed.categories;
+          if (parsed.settings?.monthlyBudget) state.settings.monthlyBudget = Number(parsed.settings.monthlyBudget);
+          saveTransactions();
+          saveCategories();
+          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+          renderAll();
+          closeModal('modal-settings');
+          showToast('Backup restored successfully.', 'success');
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function resetAllData() {
+      state.transactions = [];
+      state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+      saveTransactions();
+      saveCategories();
+      renderAll();
+      closeModal('modal-settings');
+      showToast('All data wiped and categories reset to default.', 'info');
+    }
+
+    function openModal(id) {
+      if (id === 'modal-settings') {
+        document.getElementById('settings-budget-goal').value = state.settings.monthlyBudget || 4500;
+        document.getElementById('settings-api-key').value = state.settings.geminiApiKey || '';
+        document.getElementById('settings-cat-count').textContent = state.categories.length;
+      }
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('hidden');
+        lucide.createIcons();
+      }
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add('hidden');
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+        info: 'bg-slate-900/95 border-indigo-500/40 text-slate-200'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Close modals on Escape key
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['modal-ingest', 'modal-add-entry', 'modal-ai-insights', 'modal-settings', 'modal-category'].forEach(closeModal);
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
